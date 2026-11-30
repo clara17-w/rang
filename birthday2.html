@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Happy Birthday — For Someone Special</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root{--bg:#fff9f5;--accent:#e85d75;--accent2:#ffb4a2;--text:#333}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#fff 0%,#fff9f5 100%);color:var(--text)}
+  .screen{display:none;min-height:100vh;padding:40px;box-sizing:border-box;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+  .active{display:flex}
+  h1{font-size:3rem;margin:0 0 10px;color:var(--accent)}
+  p.lead{font-size:1.2rem;margin:0 0 20px;color:#6b6b6b}
+  .btn{background:var(--accent);color:white;border:none;padding:12px 20px;border-radius:8px;font-size:1rem;cursor:pointer;box-shadow:0 6px 18px rgba(232,93,117,.18)}
+  .controls{margin-top:18px;display:flex;gap:10px;justify-content:center}
+  canvas{border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .letter{max-width:720px;text-align:left;background:#fff;padding:28px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.08);line-height:1.6}
+  .nav{margin-top:18px;display:flex;gap:10px;justify-content:center}
+  footer{position:fixed;left:12px;bottom:12px;color:#999;font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- Screen 1: Intro + melody -->
+<section id="screen1" class="screen active">
+  <h1>Happy Birthday!</h1>
+  <p class="lead">A little tune and warm wishes for someone very special.</p>
+  <div style="display:flex;gap:12px;align-items:center">
+    <button id="playBtn" class="btn">Play Song</button>
+    <button id="next1" class="btn" style="background:var(--accent2);color:#333">Next: Flowers</button>
+  </div>
+  <div class="controls">
+    <label style="font-size:0.9rem;color:#666">Volume 
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6" />
+    </label>
+  </div>
+</section>
+
+<!-- Screen 2: Canvas with roses & tulips -->
+<section id="screen2" class="screen">
+  <h1 style="color:#b2226f">Roses & Tulips</h1>
+  <p class="lead">A small garden painted just for you.</p>
+  <canvas id="flowers" width="900" height="420"></canvas>
+  <div class="nav">
+    <button id="prev2" class="btn" style="background:#cbb0ff;color:#2b0d5e">Back</button>
+    <button id="next2" class="btn" style="background:var(--accent2);color:#333">Next: Letter</button>
+  </div>
+</section>
+
+<!-- Screen 3: Letter -->
+<section id="screen3" class="screen">
+  <h1 style="color:#6b3a6b">A Letter</h1>
+  <div class="letter" id="letterContent">
+    <p>My dearest,</p>
+    <p>On your special day I want you to know how treasured you are. Your kindness, your smile, and the gentle way you make ordinary moments shine — these are the gifts you give the people around you every day. I hope this year brings you laughter, growth, and all the warmth you give so freely returned to you tenfold.</p>
+    <p>May every wish you make today find its way to reality. Happy Birthday, with all my love and the biggest hug.</p>
+    <p>Always yours,</p>
+    <p><strong>[Your Name]</strong></p>
+  </div>
+  <div class="nav">
+    <button id="prev3" class="btn" style="background:#cbb0ff;color:#2b0d5e">Back</button>
+    <button id="restart" class="btn" style="background:var(--accent);">Restart</button>
+  </div>
+</section>
+
+<footer>Made with ♥</footer>
+
+<script>
+/* Simple WebAudio melody: "Happy Birthday" (short excerpt) */
+const notes = [
+  {freq: 264, dur: 0.5}, // C4 (approx)
+  {freq: 264, dur: 0.5},
+  {freq: 297, dur: 1},   // D4
+  {freq: 264, dur: 1},   // C4
+  {freq: 352, dur: 1},   // F4
+  {freq: 330, dur: 2},   // E4
+  // small pause then continuation
+  {freq: 264, dur: 0.5},
+  {freq: 264, dur: 0.5},
+  {freq: 396, dur: 1},   // G4
+  {freq: 352, dur: 1},
+  {freq: 330, dur: 1},
+  {freq: 297, dur: 2}
+];
+
+let audioCtx, masterGain;
+function playMelody() {
+  if (!window.AudioContext && !window.webkitAudioContext) return alert('Audio not supported');
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (!masterGain) {
+    masterGain = audioCtx.createGain();
+    masterGain.connect(audioCtx.destination);
+    masterGain.gain.value = document.getElementById('volume').value;
+  }
+  const now = audioCtx.currentTime + 0.08;
+  let t = now;
+  notes.forEach(n => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = n.freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.18, t + 0.01);
+    g.gain.linearRampToValueAtTime(0.0, t + n.dur - 0.02);
+    o.connect(g);
+    g.connect(masterGain);
+    o.start(t);
+    o.stop(t + n.dur);
+    t += n.dur;
+  });
+}
+
+/* Hook UI */
+document.getElementById('playBtn').addEventListener('click', () => {
+  try { playMelody(); } catch(e){ console.error(e); }
+});
+document.getElementById('volume').addEventListener('input', (e) => {
+  if (masterGain) masterGain.gain.value = e.target.value;
+});
+
+/* Simple multi-screen navigation */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+document.getElementById('next1').addEventListener('click', ()=>{ show('screen2'); drawFlowers(); });
+document.getElementById('prev2').addEventListener('click', ()=> show('screen1'));
+document.getElementById('next2').addEventListener('click', ()=> show('screen3'));
+document.getElementById('prev3').addEventListener('click', ()=> show('screen2'));
+document.getElementById('restart').addEventListener('click', ()=> show('screen1'));
+
+/* Canvas art: stylized roses and tulips */
+function drawFlowers(){
+  const c = document.getElementById('flowers');
+  const ctx = c.getContext('2d');
+  // Clear
+  ctx.clearRect(0,0,c.width,c.height);
+  // background gradient
+  const g = ctx.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,'#fff6f8'); g.addColorStop(1,'#f7fff7');
+  ctx.fillStyle = g; ctx.fillRect(0,0,c.width,c.height);
+
+  // draw stems
+  function stem(x,y,h,angle, color='#2e7d32'){
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.quadraticCurveTo(x-10,y-h/2, x + Math.sin(angle)*20, y-h);
+    ctx.strokeStyle = color; ctx.lineWidth = 8; ctx.lineCap='round'; ctx.stroke();
+  }
+
+  // draw a rose (simplified petal swirl)
+  function rose(cx,cy,scale, baseHue=340){
+    // stem
+    stem(cx,cy+80,100,0);
+    // leaves
+    ctx.fillStyle = '#2f8a4a';
+    ctx.beginPath();
+    ctx.ellipse(cx-35,cy+50,30,14,-0.9,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx+40,cy+30,26,12,0.6,0,Math.PI*2);
+    ctx.fill();
+    // petals
+    for(let i=0;i<10;i++){
+      const angle = i * (Math.PI*2/10);
+      ctx.beginPath();
+      ctx.fillStyle = `hsl(${baseHue} ${60 + i*3}% ${45 + i*2}%)`;
+      ctx.ellipse(cx + Math.cos(angle)*scale*8, cy + Math.sin(angle)*scale*6, scale*18, scale*10, angle, 0, Math.PI*2);
+      ctx.fill();
+    }
+    // center
+    ctx.beginPath();
+    ctx.fillStyle = `hsl(${baseHue} 70% 35%)`;
+    ctx.arc(cx,cy,scale*10,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // draw a tulip
+  function tulip(cx,cy,scale, colorHue=345){
+    stem(cx,cy+60,85,0);
+    // leaves
+    ctx.fillStyle='#2d7e45';
+    ctx.beginPath(); ctx.ellipse(cx-28,cy+30,28,12,-0.8,0,Math.PI*2); ctx.fill();
+    // bulb
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.scale(scale,scale);
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.bezierCurveTo(-30,-40,-10,-90,0,-70);
+    ctx.bezierCurveTo(10,-90,30,-40,0,0);
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${colorHue} 75% 55%)`;
+    ctx.fill();
+    // petal center notch
+    ctx.beginPath();
+    ctx.moveTo(-3,-40); ctx.quadraticCurveTo(0,-60,3,-40); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fill();
+    ctx.restore();
+  }
+
+  // scatter scene
+  rose(180,220,1.0,340);
+  rose(300,250,0.8,350);
+  tulip(480,230,1.0,330);
+  tulip(640,240,0.95,10);
+  rose(770,210,0.85,320);
+
+  // small decorative confetti
+  for(let i=0;i<30;i++){
+    ctx.fillStyle = ['#ffd1dc','#ffe4b5','#d1ffd6','#ffdbe6'][i%4];
+    ctx.beginPath();
+    const rx = 40 + Math.random()*(c.width-80);
+    const ry = 30 + Math.random()*(c.height-60);
+    ctx.fillRect(rx,ry,3 + Math.random()*5,2 + Math.random()*3);
+  }
+}
+</script>
+
+</body>
+</html>

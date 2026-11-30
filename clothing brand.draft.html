@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Incomplete Atelier 3D draft</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .canvas-bg { background: radial-gradient(circle at center, #f8fafc 0%, #e2e8f0 100%); }
+    @keyframes popIn { 0% { transform: scale(0.95); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .pop-in { animation: popIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-700 text-white flex items-center justify-center font-extrabold text-lg">A</div>
+        <div>
+          <h1 class="font-extrabold text-base leading-tight tracking-tight">ATELIER 3D</h1>
+          <p class="text-[11px] text-slate-500 font-medium">3D • AR Try-On • Tailoring • AI Bargain</p>
+        </div>
+      </div>
+
+      <!-- Main Tabs -->
+      <nav class="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl gap-1">
+        <button onclick="switchTab('store')" id="nav-store" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">🛍️ 3D Store</button>
+        <button onclick="switchTab('ar')" id="nav-ar" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">📸 AR Try-On</button>
+        <button onclick="switchTab('ideas')" id="nav-ideas" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">💡 Request Idea</button>
+        <button onclick="switchTab('owner')" id="nav-owner" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">🧠 Owner Rules</button>
+      </nav>
+
+      <!-- Gemini Key + Cart -->
+      <div class="flex items-center gap-2">
+        <button onclick="openApiModal()" id="api-btn" class="px-3 py-2 rounded-xl text-xs font-bold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
+          🔑 Set Gemini Key
+        </button>
+        <button onclick="openCartModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition flex items-center gap-2">
+          <span>🛒 Cart</span>
+          <span id="cart-count" class="bg-emerald-400 text-slate-950 px-1.5 py-0.5 rounded text-[10px] font-extrabold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== TAB 1: 3D STORE & CUSTOMIZER ==================== -->
+  <main id="tab-store" class="max-w-7xl w-full mx-auto px-4 py-6 grid lg:grid-cols-12 gap-6">
+
+    <!-- LEFT: CATEGORIES & PRODUCT LIST -->
+    <section class="lg:col-span-5 space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-extrabold text-sm uppercase tracking-wider text-slate-700">Browse Categories</h2>
+          <span id="item-count-label" class="text-xs font-semibold text-slate-400">8 items</span>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="flex flex-wrap gap-1.5" id="category-pills">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">All</button>
+          <button onclick="setFilter('Western')" data-filter="Western" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Western</button>
+          <button onclick="setFilter('Local')" data-filter="Local" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Local</button>
+          <button onclick="setFilter('Stitched')" data-filter="Stitched" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Stitched</button>
+          <button onclick="setFilter('Unstitched')" data-filter="Unstitched" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Unstitched</button>
+        </div>
+      </div>
+
+      <!-- Products Grid -->
+      <div id="product-list" class="grid sm:grid-cols-2 gap-3 max-h-[680px] overflow-y-auto pr-1"></div>
+    </section>
+
+    <!-- RIGHT: LIVE 3D STUDIO + CUSTOMIZATION + STITCHING -->
+    <section class="lg:col-span-7 space-y-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+
+        <!-- 3D Canvas Viewport -->
+        <div class="relative h-80 sm:h-96 canvas-bg border-b border-slate-200">
+          <div id="three-store-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Overlay Badges -->
+          <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
+            <span id="studio-origin-badge" class="px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[11px] font-bold">Local</span>
+            <span id="studio-type-badge" class="px-2.5 py-1 rounded-lg bg-indigo-600/90 text-white text-[11px] font-bold">Stitched</span>
+          </div>
+
+          <!-- 3D Controls -->
+          <div class="absolute top-3 right-3 flex gap-1.5">
+            <button onclick="toggleSpin()" id="spin-btn" class="px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-slate-200 text-xs font-bold shadow-sm">
+              🔄 Auto-Spin: ON
+            </button>
+            <button onclick="launchARWithCurrent()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+              📸 Try in AR
+            </button>
+          </div>
+
+          <div class="absolute bottom-3 left-3 bg-white/80 backdrop-blur px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 pointer-events-none">
+            🖱️ Drag to rotate 360° in 3D
+          </div>
+
+          <!-- Zoom Slider -->
+          <div class="absolute bottom-3 right-3 bg-white/90 backdrop-blur px-3 py-1.5 rounded-lg flex items-center gap-2 border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-600">Zoom</span>
+            <input type="range" min="2.8" max="6" step="0.1" value="4.2" oninput="setStoreZoom(this.value)" class="w-20 accent-slate-900" />
+          </div>
+        </div>
+
+        <!-- Product Info & Price Header -->
+        <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="studio-title" class="text-xl font-extrabold">Royal Cotton Kurta</h2>
+            <p id="studio-desc" class="text-xs text-slate-500 mt-0.5">Breathable summer weave with tailored placket</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] font-bold uppercase text-slate-400">Live Configured Price</p>
+            <p id="studio-price" class="text-2xl font-extrabold text-slate-900">Rs. 3,800</p>
+          </div>
+        </div>
+
+        <!-- Customizer vs Stitching Sub-Tabs -->
+        <div class="p-5 space-y-5">
+          <div class="flex gap-2 border-b border-slate-100 pb-3">
+            <button onclick="switchStudioPanel('custom')" id="btn-panel-custom" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">
+              🎨 Customize 3D Look
+            </button>
+            <button onclick="switchStudioPanel('stitch')" id="btn-panel-stitch" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+              ✂️ Get It Stitched / Tailoring
+            </button>
+          </div>
+
+          <!-- PANEL A: CUSTOMIZATION -->
+          <div id="panel-custom" class="space-y-4">
+            <div class="grid sm:grid-cols-2 gap-4">
+              <!-- Colors -->
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-2">Fabric Color (Live 3D Update)</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="setColor('#1e293b')" class="w-7 h-7 rounded-full bg-slate-800 border-2 border-white shadow ring-1 ring-slate-300"></button>
+                  <button onclick="setColor('#0f766e')" class="w-7 h-7 rounded-full bg-teal-700 border-2 border-white shadow ring-1 ring-slate-300"></button>
+                  <button onclick="setColor('#7c2d12')" class="w-7 h-7 rounded-full bg-amber-900 border-2 border-white shadow ring-1 ring-slate-300"></button>
+                  <button onclick="setColor('#3f6212')" class="w-7 h-7 rounded-full bg-lime-800 border-2 border-white shadow ring-1 ring-slate-300"></button>
+                  <button onclick="setColor('#f5f5f4')" class="w-7 h-7 rounded-full bg-stone-100 border-2 border-slate-300 shadow"></button>
+                  <button onclick="setColor('#4c1d95')" class="w-7 h-7 rounded-full bg-violet-900 border-2 border-white shadow ring-1 ring-slate-300"></button>
+                  <input type="color" id="custom-color-picker" value="#1e293b" oninput="setColor(this.value)" title="Pick any color" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                </div>
+              </div>
+
+              <!-- Pattern -->
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-2">Fabric Pattern / Texture</label>
+                <select id="custom-pattern" onchange="setPattern(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="solid">Solid Classic Weave</option>
+                  <option value="stripes">Vertical Tailored Stripes (+Rs. 200)</option>
+                  <option value="checks">Heritage Checks / Plaid (+Rs. 300)</option>
+                  <option value="ethnic">Gold Ethnic Embroidery Trim (+Rs. 600)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Embroidery Monogram -->
+            <div class="grid sm:grid-cols-2 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Custom Chest Embroidery / Text (+Rs. 350)</label>
+                <input id="custom-text" type="text" maxlength="10" placeholder="e.g., A.K or ATELIER" oninput="setCustomText(this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Standard Size</label>
+                <select id="custom-size" onchange="state.size = this.value" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="S">Small (S)</option>
+                  <option value="M" selected>Medium (M)</option>
+                  <option value="L">Large (L)</option>
+                  <option value="XL">Extra Large (XL)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL B: STITCHING STUDIO -->
+          <div id="panel-stitch" class="hidden space-y-4">
+            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-extrabold text-indigo-950">Tailoring Mode</p>
+                <p id="stitch-helper-text" class="text-[11px] text-indigo-700">Turn unstitched fabric into a custom-stitched outfit in 3D!</p>
+              </div>
+              <label class="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-indigo-200 shadow-sm">
+                <input type="checkbox" id="stitch-toggle" onchange="toggleStitching()" class="w-4 h-4 accent-indigo-600" />
+                <span class="text-xs font-extrabold text-slate-900">Get It Stitched (+Rs. 1,500)</span>
+              </label>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Silhouette Cut</label>
+                <select id="stitch-cut" onchange="updateStitchOptions()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="kurta">Local Kurta / Kameez</option>
+                  <option value="shirt">Western Tailored Shirt</option>
+                  <option value="hoodie">Streetwear Relaxed</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Neck / Collar</label>
+                <select id="stitch-collar" onchange="updateStitchOptions()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="Ban Collar">Ban / Mandarin Collar</option>
+                  <option value="Shirt Collar">Classic Point Collar</option>
+                  <option value="Round Neck">Minimalist Round Neck</option>
+                  <option value="V-Placket">Embroidered V-Placket</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Sleeves</label>
+                <select id="stitch-sleeve" onchange="updateStitchOptions()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="Full Cuff">Full Sleeves + Cuffs</option>
+                  <option value="Open Straight">Open Straight Sleeves</option>
+                  <option value="Quarter">3/4 Casual Sleeves</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Custom Measurements -->
+            <div class="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500">Chest (Inches)</label>
+                <input id="meas-chest" type="number" value="40" class="w-full mt-1 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500">Shoulder (Inches)</label>
+                <input id="meas-shoulder" type="number" value="18" class="w-full mt-1 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500">Length (Inches)</label>
+                <input id="meas-length" type="number" value="39" class="w-full mt-1 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="pt-2 flex flex-wrap gap-3">
+            <button onclick="addCurrentToCart()" class="flex-1 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition">
+              🛒 Add to Cart
+            </button>
+            <button onclick="openBargainModal()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-sm shadow-lg shadow-orange-500/20 transition">
+              💬 Bargain with AI Shopkeeper
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== TAB 2: AR VIRTUAL TRY-O
